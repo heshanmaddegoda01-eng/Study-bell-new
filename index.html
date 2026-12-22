@@ -72,6 +72,23 @@ button,select,input{font:inherit}button{border:1px solid transparent;border-radi
  <div class="row" style="margin-top:10px"><div><b>Alarm ශබ්දය</b></div><select id="tone" style="width:145px"><option value="classic">Classic</option><option value="soft">Soft</option><option value="urgent">Urgent</option></select></div>
  <div class="notice" style="margin-top:13px">වැදගත්: Android එක app එක සම්පූර්ණයෙන් නවතා දැමුවොත් හෝ battery saver එකෙන් නවතා දැමුවොත් PWA එකකින් Android එක app එක වසා දැමූ විට හෝ phone එක shutdown වූ විට Alarm එක සහතික කළ නොහැක. වෙනස් ශබ්ද වාදනය වන්නේ app එක ක්‍රියාත්මකව තිබෙන විටයි. වැදගත් වේලාවන්ට Phone Clock app එකේ backup alarm එකක් දාගන්න. Phone එක Off වෙලා තියෙන විට PWA එකකට Alarm නාද කරන්න බැහැ.</div>
 </section>
+
+<section class="card" id="scannerCard">
+ <div class="row"><h3>📷 Smart Timetable Scanner</h3><span class="tag">Photo → Timetable</span></div>
+ <p class="small">කාලසටහනේ Photo එකක් හෝ Screenshot එකක් තෝරන්න. OCR මඟින් කියවාගත් වැඩ ටික පරීක්ෂා කරලා පසුව පමණක් Timetable එකට එක් කරන්න.</p>
+ <input id="timetablePhoto" type="file" accept="image/*" style="width:100%;padding:12px;border:1px dashed #607493;border-radius:12px;background:#101a2e;color:var(--ink)">
+ <div id="photoPreview" class="hidden" style="margin-top:10px"><img id="previewImg" alt="Timetable preview" style="width:100%;max-height:280px;object-fit:contain;border-radius:12px;background:#0b1425"></div>
+ <div class="actions"><button class="gold" id="scanPhoto">🔎 Photo එක කියවන්න</button><button class="light" id="clearScan">Clear</button></div>
+ <div id="scanStatus" class="small" aria-live="polite" style="margin-top:8px">Photo එකක් තෝරා Scan කරන්න. පළමු වරට OCR engine එක load වීමට internet අවශ්‍යයි.</div>
+ <div id="scanResults" class="hidden">
+  <div class="line"></div><b>හඳුනාගත් වැඩ — පරීක්ෂා කර නිවැරදි කරන්න</b>
+  <p class="small">OCR එකෙන් වේලාව හෝ දවස වැරදිව කියවිය හැකියි. එක් එක් පේළිය පරීක්ෂා කරන්න.</p>
+  <div id="scanRows"></div>
+  <div class="actions"><button class="gold" id="importScanned">＋ තෝරාගත් වැඩ Timetable එකට එක් කරන්න</button></div>
+ </div>
+ <details style="margin-top:12px"><summary class="small">OCR එකෙන් කියවූ මුල් Text එක</summary><textarea id="rawOcr" rows="6" style="width:100%;margin-top:8px;background:#101a2e;color:var(--ink);border:1px solid #3a4968;border-radius:12px;padding:10px"></textarea></details>
+</section>
+
 <footer>Study Bell • Offline-ready • Timetable data stays on this device</footer>
 </main>
 <div class="alarm-overlay" id="alarmOverlay" role="dialog" aria-modal="true">
@@ -171,6 +188,83 @@ $('addTask').onclick=()=>{let time=$('taskTime').value,endTime=$('taskEnd').valu
 $('todayBtn').onclick=()=>{day=(new Date()).getDay();render()};
 $('notifyBtn').onclick=async()=>{if(!('Notification'in window)){ $('notifyStatus').textContent='මෙම browser එක Notifications සඳහා සහය නොදක්වයි.';return}let p=await Notification.requestPermission();$('notifyStatus').textContent=p==='granted'?'Notifications අවසරය ලැබුණා. App එක විවෘතව තබන්න.':'අවසරය ලබා දී නැහැ.';ring()};
 $('testBtn').onclick=()=>{ring($('taskSound').value);$('notifyStatus').textContent='තෝරාගත් ශබ්දය පරීක්ෂා කළා.'};
+
+// Smart Timetable Scanner: client-side OCR, with a human review step before import.
+let scannedRows=[];
+const dayWords=[
+ {d:0,w:['sunday','ඉරිදා']},{d:1,w:['monday','සඳුදා']},{d:2,w:['tuesday','අඟහරුවාදා']},
+ {d:3,w:['wednesday','බදාදා']},{d:4,w:['thursday','බ්‍රහස්පතින්දා']},
+ {d:5,w:['friday','සිකුරාදා']},{d:6,w:['saturday','සෙනසුරාදා']}
+];
+function guessDay(s){let x=s.toLowerCase();for(const a of dayWords)if(a.w.some(w=>x.includes(w)))return a.d;return new Date().getDay()}
+function extractRows(text){
+ const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), out=[];
+ const timeRe=/\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm)?\b/ig;
+ let currentDay=new Date().getDay();
+ for(const line of lines){
+   const lower=line.toLowerCase();
+   for(const a of dayWords)if(a.w.some(w=>lower.includes(w)))currentDay=a.d;
+   const matches=[...line.matchAll(timeRe)];
+   if(!matches.length)continue;
+   let times=matches.map(m=>{let h=+m[1],mi=+m[2],ap=(m[3]||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')});
+   const title=line.replace(timeRe,' ').replace(/[|•·]/g,' ').replace(/\s+/g,' ').trim();
+   if(!title || /^[\W\d_]+$/.test(title))continue;
+   out.push({day:currentDay,time:times[0],endTime:times[1]||'',title,type:'පාඩම්',sound:'chime',include:true});
+ }
+ return out;
+}
+function drawScanRows(){
+ const root=$('scanRows');
+ root.innerHTML=scannedRows.map((r,i)=>`<div class="card" style="padding:12px;margin:9px 0;background:#101a2e">
+ <div class="row"><b>වැඩ ${i+1}</b><label style="margin:0"><input type="checkbox" data-scan-include="${i}" ${r.include?'checked':''}> එක් කරන්න</label></div>
+ <label>දවස</label><select data-scan-day="${i}">${DAYS.map((d,n)=>`<option value="${n}" ${n===r.day?'selected':''}>${d}</option>`).join('')}</select>
+ <div class="grid"><div><label>ආරම්භය</label><input type="time" data-scan-time="${i}" value="${r.time}"></div><div><label>අවසන් වේලාව</label><input type="time" data-scan-end="${i}" value="${r.endTime}"></div></div>
+ <label>වැඩේ නම</label><input type="text" data-scan-title="${i}" value="${esc(r.title)}">
+ <label>වැඩ වර්ගය</label><select data-scan-type="${i}">${['පාඩම්','පන්තිය','පාසල් වැඩ','ගමන්','විවේකය','කෑම','වෙනත්'].map(v=>`<option ${v===r.type?'selected':''}>${v}</option>`).join('')}</select>
+ <label>Alarm ශබ්දය</label><select data-scan-sound="${i}">${[['chime','✨ Crystal Chime'],['nature','🌿 Nature Bells'],['piano','🎹 Soft Piano'],['digital','🔔 Digital Pulse'],['bell','🛎️ Classic Bell'],['soft','🌙 Gentle Reminder']].map(([v,l])=>`<option value="${v}" ${v===r.sound?'selected':''}>${l}</option>`).join('')}</select>
+ </div>`).join('');
+}
+function syncScanRows(){
+ scannedRows.forEach((r,i)=>{
+  const get=(q)=>rootQuery(`[data-scan-${q}="${i}"]`);
+  function rootQuery(q){return document.querySelector(q)}
+  r.include=get('include').checked;r.day=+get('day').value;r.time=get('time').value;r.endTime=get('end').value;
+  r.title=get('title').value.trim();r.type=get('type').value;r.sound=get('sound').value;
+ });
+}
+$('timetablePhoto').onchange=()=>{
+ const f=$('timetablePhoto').files[0];if(!f)return;
+ $('previewImg').src=URL.createObjectURL(f);$('photoPreview').classList.remove('hidden');
+ $('scanStatus').textContent='Photo එක සූදානම්. දැන් Scan කරන්න.';
+};
+$('clearScan').onclick=()=>{$('timetablePhoto').value='';$('photoPreview').classList.add('hidden');$('scanResults').classList.add('hidden');$('scanRows').innerHTML='';$('rawOcr').value='';scannedRows=[];$('scanStatus').textContent='Photo එකක් තෝරන්න.'};
+$('scanPhoto').onclick=async()=>{
+ const file=$('timetablePhoto').files[0];if(!file){alert('මුලින් timetable photo එකක් තෝරන්න.');return}
+ $('scanStatus').textContent='OCR engine එක සූදානම් කරමින්… පළමු වරට internet අවශ්‍යයි.';
+ $('scanPhoto').disabled=true;
+ try{
+  if(!window.Tesseract){await new Promise((resolve,reject)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s)})}
+  const worker=await Tesseract.createWorker('eng+sin');
+  const result=await worker.recognize(file);await worker.terminate();
+  const text=result.data.text||'';$('rawOcr').value=text;
+  scannedRows=extractRows(text);
+  if(!scannedRows.length){$('scanResults').classList.add('hidden');$('scanStatus').textContent='වේලාවන් සහිත පේළි හඳුනාගන්න බැරි වුණා. Photo එක පැහැදිලිද බලන්න. මුල් Text එක පහළින් බලන්න.'}
+  else{$('scanResults').classList.remove('hidden');drawScanRows();$('scanStatus').textContent=`${scannedRows.length} වැඩක් හඳුනාගත්තා. දවස/වේලාව/නම පරීක්ෂා කරලා පමණක් Import කරන්න.`}
+ }catch(e){$('scanStatus').textContent='OCR ක්‍රියාත්මක වුණේ නැහැ. Internet සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.'}
+ finally{$('scanPhoto').disabled=false}
+};
+$('importScanned').onclick=()=>{
+ syncScanRows();
+ const chosen=scannedRows.filter(r=>r.include&&r.title&&r.time);
+ if(!chosen.length){alert('Import කිරීමට නිවැරදි වැඩ තෝරන්න.');return}
+ for(const r of chosen){
+  if(r.endTime&&r.endTime<=r.time){alert('අවසන් වේලාව ආරම්භක වේලාවට පසුව විය යුතුයි: '+r.title);return}
+ }
+ const p=profile();
+ chosen.forEach(r=>p.tasks.push({id:Date.now()+Math.floor(Math.random()*100000),day:r.day,time:r.time,endTime:r.endTime,title:r.title,type:r.type,sound:r.sound,doneOn:null}));
+ saveDB();day=chosen[0].day;render();$('scanStatus').textContent=`වැඩ ${chosen.length}ක් Timetable එකට එක් කළා.`;$('scanResults').classList.add('hidden');
+};
+
 render();tick();setInterval(tick,1000);
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
