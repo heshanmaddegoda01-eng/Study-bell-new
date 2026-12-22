@@ -26,3 +26,14 @@ IMPORTANT iOS NOTES
 - Timetable data is stored locally in the browser on each device; it does not automatically sync between Android and iPhone.
 
 Keep the site on HTTPS. GitHub Pages provides HTTPS for its published site.
+
+
+V7 SCREEN-OFF NOTIFICATION NOTES
+===============================
+- This version requests notification permission and uses the Service Worker showNotification() API.
+- When the app page is awake/running and its timer detects a timetable event, it can display a system notification.
+- The Service Worker now supports incoming Web Push messages. This is only the receiving side.
+- TRUE scheduled notifications while the app is fully closed require a server-side Web Push sender (for example a Cloudflare Worker), VAPID public/private keys, and each device's PushSubscription to be securely saved on the server. This ZIP does NOT include those secrets or a configured sender.
+- A Service Worker cannot run a permanent timer in the background. Therefore local PWA alarms are not guaranteed when the browser/app is closed, the OS suspends it, or the phone is powered off.
+- On iPhone/iPad, install from Safari using Share > Add to Home Screen, then open the installed app and allow notifications. Web Push on iOS requires iOS/iPadOS 16.4 or later and Home Screen installation. Focus modes, notification settings, Low Power Mode, and network conditions may affect delivery.
+- For reliable alarm-clock behavior on Android/iOS, a native app with platform alarm APIs is required; PWA notifications are reminders, not guaranteed alarms.

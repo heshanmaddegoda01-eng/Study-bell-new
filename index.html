@@ -40,7 +40,7 @@ button,select,input{font:inherit}button{border:1px solid transparent;border-radi
  <div class="kicker">ඊළඟට කරන්න තියෙන්නේ</div><h2 id="nextTitle">කාලසටහන සූදානම් වෙමින්…</h2>
  <div class="bigtime" id="nextTime">--:--</div><div class="muted" id="countdown">ඊළඟ වැඩේ මෙතැන පෙන්වයි.</div>
  <div class="actions"><button class="gold" id="notifyBtn">🔔 Notifications සක්‍රිය කරන්න</button><button class="light" id="testBtn">ශබ්දය පරීක්ෂා කරන්න</button></div>
- <div class="small" id="notifyStatus" style="color:#d8e8de;margin-top:8px">පළමු වරට app එක විවෘත කළ පසු අවසරය දෙන්න.</div>
+ <div class="small" id="notifyStatus" style="color:#d8e8de;margin-top:8px">පළමු වරට app එක විවෘත කළ පසු අවසරය දෙන්න. Screen OFF notifications සඳහා අවසරය ලබාදෙන්න.</div>
 </section>
 <section class="card">
  <div class="row"><h3>📂 මගේ Timetables</h3><button class="tiny gold" id="newProfile">＋ අලුත් එකක්</button></div>
@@ -176,7 +176,10 @@ function showAlarm(t,lead=0){activeAlarm=t;ring(t.sound||'chime');
  $('alarmTaskTitle').textContent=t.title;$('alarmTaskTime').textContent=fmt(t.time);
  $('alarmTaskInfo').textContent=`${DAYS[t.day]} • ${t.type||'වැඩ'}${t.endTime?' • අවසන් වේලාව '+fmt(t.endTime):''}${lead?' • විනාඩි 5ක පෙර මතක් කිරීම':''}`;
  $('alarmOverlay').classList.add('show');
- if('Notification'in window&&Notification.permission==='granted'){try{new Notification('⏰ '+t.title,{body:`දැන් කරන්න තියෙන්නේ • ${fmt(t.time)}`,icon:'icon.svg',tag:'studybell-'+t.id})}catch(e){}}
+ if('Notification'in window&&Notification.permission==='granted'){
+  const opts={body:`දැන් කරන්න තියෙන්නේ • ${fmt(t.time)}`,icon:'icon-192.png',badge:'icon-192.png',tag:'studybell-'+t.id,data:{url:'./index.html'}};
+  if('serviceWorker'in navigator){navigator.serviceWorker.ready.then(r=>r.showNotification('⏰ '+t.title,opts)).catch(()=>{});}
+ }
 }
 function closeAlarm(){$('alarmOverlay').classList.remove('show');activeAlarm=null}
 $('dismissAlarm').onclick=closeAlarm;
@@ -190,7 +193,16 @@ $('renameProfile').onclick=()=>{let p=profile(),name=prompt('Timetable එකේ
 $('deleteProfile').onclick=()=>{if(db.profiles.length===1){alert('අවම වශයෙන් එක timetable එකක් තබාගන්න.');return}if(confirm('මෙම timetable එක මකන්නද?')){db.profiles=db.profiles.filter(p=>p.id!==db.active);db.active=db.profiles[0].id;saveDB();render()}};
 $('addTask').onclick=()=>{let time=$('taskTime').value,endTime=$('taskEnd').value,title=$('taskName').value.trim(),type=$('taskType').value,d=+$('taskDay').value;if(!time||!title){alert('ආරම්භක වේලාව සහ වැඩේ නම ඇතුළත් කරන්න.');return}if(endTime&&endTime<=time){alert('අවසන් වේලාව ආරම්භක වේලාවට පසුව විය යුතුයි.');return}profile().tasks.push({id:Date.now(),day:d,time,endTime,title,type,sound:$('taskSound').value,doneOn:null});day=d;saveDB();$('taskName').value='';$('taskTime').value='';$('taskEnd').value='';render()};
 $('todayBtn').onclick=()=>{day=(new Date()).getDay();render()};
-$('notifyBtn').onclick=async()=>{if(!('Notification'in window)){ $('notifyStatus').textContent='මෙම browser එක Notifications සඳහා සහය නොදක්වයි.';return}let p=await Notification.requestPermission();$('notifyStatus').textContent=p==='granted'?'Notifications අවසරය ලැබුණා. App එක විවෘතව තබන්න.':'අවසරය ලබා දී නැහැ.';ring()};
+$('notifyBtn').onclick=async()=>{
+ if(!('Notification'in window)){ $('notifyStatus').textContent='මෙම browser එක Notifications සඳහා සහය නොදක්වයි.';return}
+ let p=await Notification.requestPermission();
+ if(p!=='granted'){$('notifyStatus').textContent='Notification අවසරය ලබා දී නැහැ. Browser/phone settings වලින් අවසර දෙන්න.';return}
+ try{
+  if('serviceWorker'in navigator){let reg=await navigator.serviceWorker.ready;await reg.showNotification('Study Bell සූදානම් 🔔',{body:'Notifications සක්‍රියයි. නියමිත වෙලාවට මතක් කිරීම් සඳහා app එක ක්‍රියාත්මකව තිබීම අවශ්‍ය විය හැක.',icon:'icon-192.png',badge:'icon-192.png',tag:'studybell-test'});}
+  else {new Notification('Study Bell සූදානම් 🔔',{body:'Notifications සක්‍රියයි.'});}
+  $('notifyStatus').textContent='Notifications අවසරය ලැබුණා. Screen OFF වෙලාවේත් OS එක notification පෙන්විය හැක. නමුත් server Push සම්බන්ධ නොකර app එක වසා තිබියදී timetable alarms සහතික කළ නොහැක.';
+ }catch(e){$('notifyStatus').textContent='Notification පෙන්වීමට නොහැකි වුණා. Home Screen app එකෙන් නැවත උත්සාහ කරන්න.'}
+};
 $('testBtn').onclick=()=>{ring($('taskSound').value);$('notifyStatus').textContent='තෝරාගත් ශබ්දය පරීක්ෂා කළා.'};
 
 // Smart Timetable Scanner: client-side OCR, with a human review step before import.
