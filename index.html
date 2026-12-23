@@ -174,7 +174,28 @@ function makeSeed(){return seed.map((x,i)=>({id:i+1,day:x[0],time:x[1],endTime:x
 if(!db){db={active:'main',profiles:[{id:'main',name:'මගේ ප්‍රධාන Timetable',tasks:makeSeed()}]};saveDB()}
 else if(db.profiles?.length && db.profiles.every(p=>!p.tasks||p.tasks.length===0)){db.profiles[0].tasks=makeSeed();saveDB()}
 let profile=()=>db.profiles.find(p=>p.id===db.active)||db.profiles[0], day=(new Date()).getDay(), fired=new Set(), audio;
-function saveDB(){localStorage.setItem(key,JSON.stringify(db))}
+let cloudSyncEnabled = false;
+let cloudSaveTimer = null;
+
+function saveDB(){
+  localStorage.setItem(key, JSON.stringify(db));
+
+  if (!cloudSyncEnabled) return;
+
+  clearTimeout(cloudSaveTimer);
+
+  cloudSaveTimer = setTimeout(async () => {
+    try {
+      await window.studyBellFirebase.saveUserData({
+        db: db,
+        updatedAt: Date.now()
+      });
+      console.log("Cloud save successful");
+    } catch (error) {
+      console.error("Cloud save failed:", error);
+    }
+  }, 1000);
+}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function mins(t){let [h,m]=t.split(':').map(Number);return h*60+m}
 function doneToday(t){return t.doneOn===new Date().toDateString()}
