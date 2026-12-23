@@ -99,7 +99,27 @@ button,select,input{font:inherit}button{border:1px solid transparent;border-radi
   <div><label>දවස</label><select id="taskDay"></select></div><div><label>ආරම්භක වේලාව</label><input type="time" id="taskTime"></div>
   <div><label>අවසන් වේලාව</label><input type="time" id="taskEnd"></div>
   <div><label>වැඩ වර්ගය</label><select id="taskType"><option>පාඩම්</option><option>පන්තිය</option><option>පාසල් වැඩ</option><option>ගමන්</option><option>විවේකය</option><option>කෑම</option><option>වෙනත්</option></select></div>
-  <div class="wide"><label>මේ වැඩේට Alarm ශබ්දය</label><select id="taskSound"><option value="chime">✨ Crystal Chime</option><option value="nature">🌿 Nature Bells</option><option value="piano">🎹 Soft Piano</option><option value="digital">🔔 Digital Pulse</option><option value="bell">🛎️ Classic Bell</option><option value="soft">🌙 Gentle Reminder</option></select></div>
+  <div class="wide"><label>මේ වැඩේට Alarm ශබ්දය</label><select id="taskSound">
+  <option value="chime">✨ Crystal Chime</option>
+  <option value="nature">🌿 Nature Bells</option>
+  <option value="piano">🎹 Soft Piano</option>
+  <option value="digital">🔔 Digital Pulse</option>
+  <option value="bell">🛎️ Classic Bell</option>
+  <option value="soft">🌙 Gentle Reminder</option>
+  <optgroup id="customSoundOptions" label="🎵 My Sounds">
+  </optgroup>
+</select>
+
+<label for="customSoundFiles">මගේ Sounds එකතු කරන්න (MP3 / WAV)</label>
+<input
+  type="file"
+  id="customSoundFiles"
+  accept=".mp3,.wav,audio/mpeg,audio/wav,audio/x-wav"
+  multiple
+>
+
+<p id="customSoundStatus"></p>
+<div id="customSoundList"></div></div>
   <div class="wide"><label>කරන්න තියෙන වැඩේ</label><input type="text" id="taskName" placeholder="උදා: Chemistry revision"></div>
   <div class="wide"><button id="addTask">＋ මේ timetable එකට වැඩක් එකතු කරන්න</button></div>
  </div>
@@ -246,26 +266,353 @@ function render(){drawProfiles();daySelects();$('dayTabs').innerHTML=DAYS.map((d
  document.querySelectorAll('[data-check]').forEach(c=>c.onchange=()=>{let t=profile().tasks.find(x=>x.id===+c.dataset.check);if(t)t.doneOn=c.checked?new Date().toDateString():null;saveDB();render()});
  $('manageDay').textContent=DAYS[day];$('manageList').innerHTML=tasks.map(t=>`<div class="event"><div class="etime">${fmt(t.time)}${t.endTime ? " – "+fmt(t.endTime) : ""}</div><div class="ename">${esc(t.title)} <span class="tag">${esc(t.type||"වැඩ")}</span></div><button class="tiny light" data-edit="${t.id}">Edit</button><button class="tiny danger" data-del="${t.id}">×</button></div>`).join('');
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{profile().tasks=profile().tasks.filter(t=>t.id!==+b.dataset.del);saveDB();render()});
- document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{let t=profile().tasks.find(x=>x.id===+b.dataset.edit);if(!t)return;
- let n=prompt('වැඩේ නම:',t.title);if(n===null)return;
- let tm=prompt('ආරම්භක වේලාව (HH:MM):',t.time);if(tm===null)return;
- if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(tm)){alert('ආරම්භක වේලාව නිවැරදිව ලියන්න.');return}
- let en=prompt('අවසන් වේලාව (නැත්නම් හිස්ව තබන්න):',t.endTime||'');if(en===null)return;
- if(en&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(en)){alert('අවසන් වේලාව නිවැරදිව ලියන්න.');return}
- let ty=prompt('වැඩ වර්ගය:',t.type||'පාඩම්');if(ty===null)return;
- let snd=prompt('Alarm sound: chime / nature / piano / digital / bell / soft',t.sound||'chime');if(snd===null)return;
- t.title=n.trim()||t.title;t.time=tm;t.endTime=en;t.type=ty.trim()||'වැඩ';t.sound=['chime','nature','piano','digital','bell','soft'].includes(snd)?snd:'chime';saveDB();render()});
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{
+  let t=profile().tasks.find(x=>x.id===+b.dataset.edit);
+  if(!t)return;
+
+  let n=prompt('වැඩේ නම:',t.title);
+  if(n===null)return;
+
+  let tm=prompt('ආරම්භක වේලාව (HH:MM):',t.time);
+  if(tm===null)return;
+
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(tm)){
+    alert('ආරම්භක වේලාව නිවැරදිව ලියන්න.');
+    return;
+  }
+
+  let en=prompt('අවසන් වේලාව (නැත්නම් හිස්ව තබන්න):',t.endTime||'');
+  if(en===null)return;
+
+  if(en&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(en)){
+    alert('අවසන් වේලාව නිවැරදිව ලියන්න.');
+    return;
+  }
+
+  let ty=prompt('වැඩ වර්ගය:',t.type||'පාඩම්');
+  if(ty===null)return;
+
+  const soundChoices = [
+    ['chime','✨ Crystal Chime'],
+    ['nature','🌿 Nature Bells'],
+    ['piano','🎹 Soft Piano'],
+    ['digital','🔔 Digital Pulse'],
+    ['bell','🛎️ Classic Bell'],
+    ['soft','🌙 Gentle Reminder']
+  ];
+
+  try {
+    const customSounds = await getCustomSounds();
+
+    customSounds.forEach(sound => {
+      soundChoices.push([
+        'custom:' + sound.id,
+        '🎵 ' + sound.name
+      ]);
+    });
+  } catch(error) {
+    console.error(error);
+  }
+
+  const currentIndex = soundChoices.findIndex(
+    item => item[0] === (t.sound || 'chime')
+  );
+
+  const answer = prompt(
+    'Alarm Sound එකේ අංකය තෝරන්න:\n\n' +
+    soundChoices.map((item,i)=>(i+1)+'. '+item[1]).join('\n'),
+    String(currentIndex >= 0 ? currentIndex+1 : 1)
+  );
+
+  if(answer===null)return;
+
+  const soundIndex = Number(answer)-1;
+
+  if(!Number.isInteger(soundIndex)||soundIndex<0||soundIndex>=soundChoices.length){
+    alert('නිවැරදි Sound අංකයක් තෝරන්න.');
+    return;
+  }
+
+  t.title=n.trim()||t.title;
+  t.time=tm;
+  t.endTime=en;
+  t.type=ty.trim()||'වැඩ';
+  t.sound=soundChoices[soundIndex][0];
+
+  saveDB();
+  render();
+});
  let today=profile().tasks.filter(t=>t.day===new Date().getDay()),done=today.filter(doneToday).length,pct=today.length?Math.round(done/today.length*100):0;$('progressText').textContent=pct+'%';$('progressBar').style.width=pct+'%';$('progressDetail').textContent=`අද වැඩ ${today.length}න් ${done}ක් සම්පූර්ණයි.`;
  updateNext();
 }
 function nextTask(){let now=new Date(),out=[];for(let offset=0;offset<8;offset++){let d=(now.getDay()+offset)%7;for(let t of profile().tasks.filter(x=>x.day===d&&!doneToday(x))){let dt=new Date(now);dt.setDate(now.getDate()+offset);let [h,m]=t.time.split(':').map(Number);dt.setHours(h,m,0,0);if(dt>now)out.push({dt,t})}}out.sort((a,b)=>a.dt-b.dt);return out[0]}
 function updateNext(){let n=nextTask();if(!n){$('nextTitle').textContent='දැනට ඉදිරි වැඩක් නැහැ';$('nextTime').textContent='—';$('countdown').textContent='අලුත් වැඩක් එකතු කරන්න.';return}$('nextTitle').textContent=n.t.title;$('nextTime').textContent=fmt(n.t.time);let ms=n.dt-new Date(),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);$('countdown').textContent=`${DAYS[n.t.day]} • තව ${h} පැය ${m} මිනිත්තු ${s} තත්පර`}
-let activeAlarm=null;
-function ring(sound='chime'){
- try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();
- const patterns={chime:[784,1047,1319,1047],nature:[659,784,988,784],piano:[523,659,784,659],digital:[988,0,784,0,988],bell:[880,880,1175,880],soft:[440,554,659]};
- (patterns[sound]||patterns.chime).forEach((f,i)=>{if(!f)return;let o=audio.createOscillator(),g=audio.createGain(),st=audio.currentTime+i*.32;o.type=sound==='piano'?'triangle':'sine';o.frequency.setValueAtTime(f,st);o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(.001,st);g.gain.exponentialRampToValueAtTime(sound==='bell'?.24:.14,st+.025);g.gain.exponentialRampToValueAtTime(.001,st+.27);o.start(st);o.stop(st+.29)});
- }catch(e){}
+// Custom Alarm Sounds - IndexedDB
+let customSoundDBPromise = null;
+let customAudioPlayer = null;
+let customAudioId = null;
+
+function openCustomSoundDB() {
+  if (!customSoundDBPromise) {
+    customSoundDBPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open("StudyBellCustomSounds", 1);
+
+      request.onupgradeneeded = () => {
+        const database = request.result;
+
+        if (!database.objectStoreNames.contains("sounds")) {
+          database.createObjectStore("sounds", { keyPath: "id" });
+        }
+      };
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  return customSoundDBPromise;
+}
+
+async function saveCustomSound(file) {
+  const database = await openCustomSoundDB();
+
+  const id = "sound-" + Date.now() + "-" +
+    Math.random().toString(36).slice(2);
+
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction("sounds", "readwrite");
+
+    tx.objectStore("sounds").put({
+      id,
+      name: file.name,
+      blob: file,
+      type: file.type
+    });
+
+    tx.oncomplete = () => resolve(id);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getCustomSounds() {
+  const database = await openCustomSoundDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction("sounds", "readonly");
+    const request = tx.objectStore("sounds").getAll();
+
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function getCustomSound(id) {
+  const database = await openCustomSoundDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction("sounds", "readonly");
+    const request = tx.objectStore("sounds").get(id);
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function playCustomSound(id) {
+  const sound = await getCustomSound(id);
+
+  if (!sound) {
+    throw new Error("Sound file එක හමු වුණේ නැහැ.");
+  }
+
+  stopCustomSound();
+
+  const url = URL.createObjectURL(sound.blob);
+  const player = new Audio(url);
+
+  customAudioPlayer = player;
+  customAudioId = id;
+
+  const cleanup = () => {
+    URL.revokeObjectURL(url);
+
+    if (customAudioPlayer === player) {
+      customAudioPlayer = null;
+      customAudioId = null;
+    }
+  };
+
+  player.addEventListener("ended", cleanup, { once: true });
+  player.addEventListener("error", cleanup, { once: true });
+
+  await player.play();
+}
+
+function stopCustomSound() {
+  if (customAudioPlayer) {
+    customAudioPlayer.pause();
+    customAudioPlayer.currentTime = 0;
+    customAudioPlayer = null;
+    customAudioId = null;
+  }
+}
+
+async function loadCustomSounds() {
+  const sounds = await getCustomSounds();
+  const group = $("customSoundOptions");
+  const list = $("customSoundList");
+
+  group.innerHTML = "";
+  list.innerHTML = "";
+
+  sounds.forEach(sound => {
+    const option = document.createElement("option");
+    option.value = "custom:" + sound.id;
+    option.textContent = "🎵 " + sound.name;
+    group.appendChild(option);
+
+    const row = document.createElement("div");
+    row.className = "event";
+
+    const name = document.createElement("span");
+    name.textContent = sound.name;
+    name.className = "ename";
+
+    const play = document.createElement("button");
+    play.className = "tiny light";
+    play.textContent = "▶ Play";
+    play.onclick = () => {
+      playCustomSound(sound.id).catch(error => {
+        console.error(error);
+        alert("Sound එක Play කරන්න බැරි වුණා.");
+      });
+    };
+
+    const remove = document.createElement("button");
+    remove.className = "tiny danger";
+    remove.textContent = "මකන්න";
+
+    remove.onclick = async () => {
+      if (!confirm(sound.name + " ඉවත් කරන්නද?")) return;
+
+      const database = await openCustomSoundDB();
+      const tx = database.transaction("sounds", "readwrite");
+      tx.objectStore("sounds").delete(sound.id);
+
+      tx.oncomplete = () => {
+        if (customAudioId === sound.id) stopCustomSound();
+
+        loadCustomSounds();
+        $("customSoundStatus").textContent =
+          "Sound එක ඉවත් කළා.";
+      };
+    };
+
+    row.append(name, play, remove);
+    list.appendChild(row);
+  });
+}
+
+// Upload MP3 / WAV files
+$("customSoundFiles").addEventListener("change", async event => {
+  const files = Array.from(event.target.files || []);
+  const status = $("customSoundStatus");
+
+  for (const file of files) {
+    const validExtension = /\.(mp3|wav)$/i.test(file.name);
+
+    if (!validExtension || file.size === 0) {
+      status.textContent = "MP3 හෝ WAV ගොනුවක් තෝරන්න.";
+      continue;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      status.textContent =
+        file.name + " ප්‍රමාණය 15 MB ඉක්මවයි.";
+      continue;
+    }
+
+    try {
+      await saveCustomSound(file);
+      status.textContent = file.name + " එකතු කළා!";
+    } catch (error) {
+      console.error(error);
+      status.textContent = "Sound Save කිරීම අසාර්ථකයි.";
+    }
+  }
+
+  event.target.value = "";
+  await loadCustomSounds();
+});
+
+loadCustomSounds().catch(error => {
+  console.error("Custom sound loading failed:", error);
+});
+ let activeAlarm=null;
+function ring(sound = 'chime') {
+
+  // Custom MP3 / WAV sound
+  if (sound.startsWith('custom:')) {
+    const id = sound.slice(7);
+
+    playCustomSound(id).catch(error => {
+      console.error("Custom alarm sound failed:", error);
+      ring('chime');
+    });
+
+    return;
+  }
+
+  // Built-in sounds
+  stopCustomSound();
+
+  try {
+    audio = audio || new (
+      window.AudioContext || window.webkitAudioContext
+    )();
+
+    if (audio.state === 'suspended') {
+      audio.resume();
+    }
+
+    const patterns = {
+      chime: [784, 1047, 1319, 1047],
+      nature: [659, 784, 988, 784],
+      piano: [523, 659, 784, 659],
+      digital: [988, 0, 784, 0, 988],
+      bell: [880, 880, 1175, 880],
+      soft: [440, 554, 659]
+    };
+
+    (patterns[sound] || patterns.chime).forEach((f, i) => {
+      if (!f) return;
+
+      let o = audio.createOscillator();
+      let g = audio.createGain();
+      let st = audio.currentTime + i * .32;
+
+      o.type = sound === 'piano' ? 'triangle' : 'sine';
+
+      o.frequency.setValueAtTime(f, st);
+
+      o.connect(g);
+      g.connect(audio.destination);
+
+      g.gain.setValueAtTime(.001, st);
+      g.gain.exponentialRampToValueAtTime(
+        sound === 'bell' ? .24 : .14,
+        st + .025
+      );
+
+      g.gain.exponentialRampToValueAtTime(.001, st + .27);
+
+      o.start(st);
+      o.stop(st + .29);
+    });
+
+  } catch (error) {
+    console.error("Alarm sound error:", error);
+  }
 }
 function showAlarm(t,lead=0){activeAlarm=t;ring(t.sound||'chime');
  $('alarmTaskTitle').textContent=t.title;$('alarmTaskTime').textContent=fmt(t.time);
