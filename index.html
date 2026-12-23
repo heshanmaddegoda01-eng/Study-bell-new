@@ -194,7 +194,6 @@ $('deleteProfile').onclick=()=>{if(db.profiles.length===1){alert('අවම ව�
 $('addTask').onclick=()=>{let time=$('taskTime').value,endTime=$('taskEnd').value,title=$('taskName').value.trim(),type=$('taskType').value,d=+$('taskDay').value;if(!time||!title){alert('ආරම්භක වේලාව සහ වැඩේ නම ඇතුළත් කරන්න.');return}if(endTime&&endTime<=time){alert('අවසන් වේලාව ආරම්භක වේලාවට පසුව විය යුතුයි.');return}profile().tasks.push({id:Date.now(),day:d,time,endTime,title,type,sound:$('taskSound').value,doneOn:null});day=d;saveDB();$('taskName').value='';$('taskTime').value='';$('taskEnd').value='';render()};
 $('todayBtn').onclick=()=>{day=(new Date()).getDay();render()};
 // const $ = id => document.getElementById(id);
- $('notifyBtn').onclick = async () => {
 
 const PUSH_API =
   'https://study-bell-push.heshanmaddegoda01.workers.dev';
