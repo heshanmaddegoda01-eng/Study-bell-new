@@ -221,29 +221,6 @@ function saveDB(){
     }, 500);
   }
 } 
- // Push Notification Schedule Sync
-  if (
-    'serviceWorker' in navigator &&
-    'Notification' in window &&
-    Notification.permission === 'granted'
-  ) {
-    clearTimeout(pushSyncTimer);
-
-    pushSyncTimer = setTimeout(async () => {
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        const subscription = await reg.pushManager.getSubscription();
-
-        if (subscription) {
-          const result = await syncPushSchedule();
-          console.log("Push schedule updated:", result);
-        }
-      } catch (error) {
-        console.error("Push schedule update failed:", error);
-      }
-    }, 500);
-  }
-}
  window.studyBellLocal = {
   getDB: () => db,
 
