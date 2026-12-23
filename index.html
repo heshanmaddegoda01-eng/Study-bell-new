@@ -176,25 +176,73 @@ else if(db.profiles?.length && db.profiles.every(p=>!p.tasks||p.tasks.length===0
 let profile=()=>db.profiles.find(p=>p.id===db.active)||db.profiles[0], day=(new Date()).getDay(), fired=new Set(), audio;
 let cloudSyncEnabled = false;
 let cloudSaveTimer = null;
+let pushSyncTimer = null;
 
 function saveDB(){
   localStorage.setItem(key, JSON.stringify(db));
 
-  if (!cloudSyncEnabled) return;
+  // Cloud Sync
+  if (cloudSyncEnabled) {
+    clearTimeout(cloudSaveTimer);
 
-  clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(async () => {
+      try {
+        await window.studyBellFirebase.saveUserData({
+          db: db,
+          updatedAt: Date.now()
+        });
+        console.log("Cloud save successful");
+      } catch (error) {
+        console.error("Cloud save failed:", error);
+      }
+    }, 1000);
+  }
 
-  cloudSaveTimer = setTimeout(async () => {
-    try {
-      await window.studyBellFirebase.saveUserData({
-        db: db,
-        updatedAt: Date.now()
-      });
-      console.log("Cloud save successful");
-    } catch (error) {
-      console.error("Cloud save failed:", error);
-    }
-  }, 1000);
+  // Push Notification Schedule Sync
+  if (
+    'serviceWorker' in navigator &&
+    'Notification' in window &&
+    Notification.permission === 'granted'
+  ) {
+    clearTimeout(pushSyncTimer);
+
+    pushSyncTimer = setTimeout(async () => {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const subscription = await reg.pushManager.getSubscription();
+
+        if (subscription) {
+          const result = await syncPushSchedule();
+          console.log("Push schedule updated:", result);
+        }
+      } catch (error) {
+        console.error("Push schedule update failed:", error);
+      }
+    }, 500);
+  }
+} 
+ // Push Notification Schedule Sync
+  if (
+    'serviceWorker' in navigator &&
+    'Notification' in window &&
+    Notification.permission === 'granted'
+  ) {
+    clearTimeout(pushSyncTimer);
+
+    pushSyncTimer = setTimeout(async () => {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const subscription = await reg.pushManager.getSubscription();
+
+        if (subscription) {
+          const result = await syncPushSchedule();
+          console.log("Push schedule updated:", result);
+        }
+      } catch (error) {
+        console.error("Push schedule update failed:", error);
+      }
+    }, 500);
+  }
 }
  window.studyBellLocal = {
   getDB: () => db,
