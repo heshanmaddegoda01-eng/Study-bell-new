@@ -662,7 +662,20 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
   if (cloudData) {
     showMessage("Cloud එකේ ඔබේ Timetable දත්ත තිබෙනවා.");
   } else {
-    showMessage("අලුත් Account එකක්. Timetable දත්ත තවම Cloud එකේ නැහැ.");
+    const localData = window.studyBellLocal.getDB();
+
+if (localData && confirm("දැනට තිබෙන Timetable එක ඔබේ Account එකට Upload කරන්නද?")) {
+  await window.studyBellFirebase.saveUserData({
+    db: localData,
+    updatedAt: Date.now()
+  });
+
+  window.studyBellLocal.enableCloudSync();
+
+  showMessage("Timetable එක Cloud එකට සාර්ථකව Upload කළා!");
+} else {
+  showMessage("Local Timetable එක ආරක්ෂිතව තබා ඇත.");
+}
   }
 } catch (error) {
   console.error("Cloud check failed:", error);
