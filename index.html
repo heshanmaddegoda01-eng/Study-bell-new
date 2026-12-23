@@ -195,12 +195,122 @@ $('addTask').onclick=()=>{let time=$('taskTime').value,endTime=$('taskEnd').valu
 $('todayBtn').onclick=()=>{day=(new Date()).getDay();render()};
 const $ = id => document.getElementById(id);
  $('notifyBtn').onclick = async () => {
+
+const PUSH_API =
+  'https://study-bell-push.heshanmaddegoda01.workers.dev';
+
+const DEVICE_TOKEN_KEY = 'studybell_device_token';
+
+function getDeviceToken() {
+  let token = localStorage.getItem(DEVICE_TOKEN_KEY);
+
+  if (!token) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    let binary = '';
+
+    for (const byte of bytes) {
+      binary += String.fromCharCode(byte);
+    }
+
+    token = btoa(binary)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+
+    localStorage.setItem(DEVICE_TOKEN_KEY, token);
+  }
+
+  return token;
+}
+
+async function syncPushSchedule() {
+  const reg = await navigator.serviceWorker.ready;
+  const subscription = await reg.pushManager.getSubscription();
+
+  if (!subscription) {
+    throw new Error('Push Subscription එක හමු වුණේ නැහැ.');
+  }
+
+  const token = getDeviceToken();
+  const now = new Date();
+  const occurrences = [];
+  const currentProfile = profile();
+
+  const alarmEnabled = $('alarmOn').checked;
+  const lead = $('earlyOn').checked ? 5 : 0;
+
+  if (alarmEnabled) {
+    for (let offset = 0; offset < 7; offset++) {
+      const date = new Date(now);
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() + offset);
+
+      const dateKey = [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0')
+      ].join('-');
+
+      for (const task of currentProfile.tasks) {
+        if (task.day !== date.getDay()) continue;
+
+        if (offset === 0 && doneToday(task)) continue;
+
+        const [hh, mm] = task.time.split(':').map(Number);
+
+        const target = new Date(date);
+        target.setHours(hh, mm, 0, 0);
+
+        const scheduled = new Date(
+          target.getTime() - lead * 60000
+        );
+
+        if (scheduled.getTime() <= Date.now()) continue;
+
+        occurrences.push({
+          scheduledAt: scheduled.toISOString(),
+          title: lead
+            ? 'Study Bell - මතක් කිරීම'
+            : 'Study Bell - වේලාව පැමිණ ඇත',
+          body: `${task.title} (${task.time})`,
+          dedupeKey:
+            `${dateKey}-${currentProfile.id}-${task.id}-${lead}`
+        });
+      }
+    }
+  }
+
+  const response = await fetch(`${PUSH_API}/sync`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      endpoint: subscription.endpoint,
+      clientToken: token,
+      occurrences
+    })
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.error || 'Timetable Sync අසාර්ථකයි.');
+  }
+
+  return result;
+}
+
+$('notifyBtn').onclick = async () => {
   const status = $('notifyStatus');
 
   try {
-    if (!('serviceWorker' in navigator) ||
-        !('PushManager' in window)) {
-      status.textContent = 'මෙම browser එක Push Notifications සඳහා සහය නොදක්වයි.';
+    if (
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window)
+    ) {
+      status.textContent =
+        'මෙම browser එක Push Notifications සඳහා සහය නොදක්වයි.';
       return;
     }
 
@@ -216,14 +326,19 @@ const $ = id => document.getElementById(id);
     const reg = await navigator.serviceWorker.ready;
 
     const keyResponse = await fetch(
-      'https://study-bell-push.heshanmaddegoda01.workers.dev/vapid-public-key'
+      `${PUSH_API}/vapid-public-key`
     );
 
-    if (!keyResponse.ok) throw new Error('Public key ලබාගත නොහැක.');
+    if (!keyResponse.ok) {
+      throw new Error('Public key ලබාගත නොහැක.');
+    }
 
     const { publicKey } = await keyResponse.json();
 
-    const padding = '='.repeat((4 - publicKey.length % 4) % 4);
+    const padding = '='.repeat(
+      (4 - publicKey.length % 4) % 4
+    );
+
     const base64 = (publicKey + padding)
       .replace(/-/g, '+')
       .replace(/_/g, '/');
@@ -233,7 +348,8 @@ const $ = id => document.getElementById(id);
       c => c.charCodeAt(0)
     );
 
-    let subscription = await reg.pushManager.getSubscription();
+    let subscription =
+      await reg.pushManager.getSubscription();
 
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
@@ -242,25 +358,43 @@ const $ = id => document.getElementById(id);
       });
     }
 
+    const token = getDeviceToken();
+
     const response = await fetch(
-      'https://study-bell-push.heshanmaddegoda01.workers.dev/subscribe',
+      `${PUSH_API}/subscribe`,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(subscription)
+        body: JSON.stringify({
+          ...subscription.toJSON(),
+          clientToken: token
+        })
       }
     );
 
-    if (!response.ok) throw new Error('Subscription save කිරීම අසාර්ථකයි.');
+    const result = await response.json();
 
-    status.textContent = '✅ Push Notifications සාර්ථකව සම්බන්ධ කළා!';
+    if (!response.ok) {
+      throw new Error(
+        result.error || 'Subscription save කිරීම අසාර්ථකයි.'
+      );
+    }
+
+    status.textContent = 'Subscription සාර්ථකයි. Timetable Sync කරමින්...';
+
+    const syncResult = await syncPushSchedule();
+
+    status.textContent =
+      `✅ Push සම්බන්ධයි! Notifications ${syncResult.scheduled} ක් Sync කළා.`;
 
   } catch (error) {
-    status.textContent = 'Push සම්බන්ධ කිරීම අසාර්ථකයි: ' + error.message;
+    status.textContent =
+      'Push සම්බන්ධ කිරීම අසාර්ථකයි: ' + error.message;
   }
 };
+
 $('testBtn').onclick=()=>{ring($('taskSound').value);$('notifyStatus').textContent='තෝරාගත් ශබ්දය පරීක්ෂා කළා.'};
 
 // Smart Timetable Scanner: client-side OCR, with a human review step before import.
