@@ -511,4 +511,48 @@ $('importScanned').onclick=()=>{
 render();tick();setInterval(tick,1000);
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
+ 
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+  import {
+    getAuth,
+    GoogleAuthProvider,
+    signInWithPopup,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+  import {
+    getFirestore
+  } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDNI6vL6aAK3bDY_pz0RHSjIQTetE2b0Mk",
+    authDomain: "study-bell-c5a30.firebaseapp.com",
+    projectId: "study-bell-c5a30",
+    storageBucket: "study-bell-c5a30.firebasestorage.app",
+    messagingSenderId: "873017808775",
+    appId: "1:873017808775:web:734d8c68b89393fd3e6522"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const firestore = getFirestore(app);
+
+  window.studyBellFirebase = {
+    auth,
+    firestore,
+    GoogleAuthProvider,
+    signInWithPopup,
+    createUserWithEmailAndPassword,
+    signInWithEmailAndPassword,
+    signOut,
+    onAuthStateChanged
+  };
+
+  console.log("Study Bell Firebase connected");
+</script>
+
 </body></html>
