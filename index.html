@@ -36,6 +36,42 @@ button,select,input{font:inherit}button{border:1px solid transparent;border-radi
 <body>
 <header><div class="top"><div><div class="brand">📚 Study Bell</div><div class="sub">ඔයාගේ personal study assistant</div></div><div><div class="clock" id="clock">--:--:--</div><div class="date" id="date"></div></div></div></header>
 <main>
+ 
+<section class="card" id="authCard">
+  <h3>👤 Study Bell Account</h3>
+  <p class="small" id="authStatus">
+    ඔබේ පෞද්ගලික Timetable එක භාවිත කිරීමට Login වෙන්න.
+  </p>
+
+  <div id="loginArea">
+    <label>Email</label>
+    <input type="email" id="authEmail"
+      placeholder="ඔබේ Email ලිපිනය">
+
+    <label>Password</label>
+    <input type="password" id="authPassword"
+      placeholder="Password">
+
+    <div class="actions">
+      <button class="gold" id="emailLogin">Login</button>
+      <button class="light" id="emailRegister">Register</button>
+    </div>
+
+    <div class="line"></div>
+
+    <button class="light" id="googleLogin">
+      🌐 Continue with Google
+    </button>
+  </div>
+
+  <div id="accountArea" class="hidden">
+    <div class="small" id="accountEmail"></div>
+    <button class="danger" id="logoutBtn">
+      Logout
+    </button>
+  </div>
+</section>
+
 <section class="card hero">
  <div class="kicker">ඊළඟට කරන්න තියෙන්නේ</div><h2 id="nextTitle">කාලසටහන සූදානම් වෙමින්…</h2>
  <div class="bigtime" id="nextTime">--:--</div><div class="muted" id="countdown">ඊළඟ වැඩේ මෙතැන පෙන්වයි.</div>
