@@ -698,10 +698,6 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
 } catch (error) {
   console.error("Cloud sync error:", error);
   showMessage("Cloud සම්බන්ධතාවයේ දෝෂයක් ඇතිවුණා.");
-}(error) {
-  console.error("Cloud check failed:", error);
-  showMessage("Cloud දත්ත පරීක්ෂා කිරීමේදී දෝෂයක් ඇතිවුණා.");
-}
     } else {
       loginArea.classList.remove("hidden");
       accountArea.classList.add("hidden");
