@@ -647,7 +647,7 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
   };
 
   // Login State
-  onAuthStateChanged(auth, user => {
+  onAuthStateChanged(auth, async user => {
     if (user) {
       loginArea.classList.add("hidden");
       accountArea.classList.remove("hidden");
