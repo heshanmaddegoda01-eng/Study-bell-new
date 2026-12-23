@@ -193,15 +193,72 @@ $('renameProfile').onclick=()=>{let p=profile(),name=prompt('Timetable එකේ
 $('deleteProfile').onclick=()=>{if(db.profiles.length===1){alert('අවම වශයෙන් එක timetable එකක් තබාගන්න.');return}if(confirm('මෙම timetable එක මකන්නද?')){db.profiles=db.profiles.filter(p=>p.id!==db.active);db.active=db.profiles[0].id;saveDB();render()}};
 $('addTask').onclick=()=>{let time=$('taskTime').value,endTime=$('taskEnd').value,title=$('taskName').value.trim(),type=$('taskType').value,d=+$('taskDay').value;if(!time||!title){alert('ආරම්භක වේලාව සහ වැඩේ නම ඇතුළත් කරන්න.');return}if(endTime&&endTime<=time){alert('අවසන් වේලාව ආරම්භක වේලාවට පසුව විය යුතුයි.');return}profile().tasks.push({id:Date.now(),day:d,time,endTime,title,type,sound:$('taskSound').value,doneOn:null});day=d;saveDB();$('taskName').value='';$('taskTime').value='';$('taskEnd').value='';render()};
 $('todayBtn').onclick=()=>{day=(new Date()).getDay();render()};
-$('notifyBtn').onclick=async()=>{
- if(!('Notification'in window)){ $('notifyStatus').textContent='මෙම browser එක Notifications සඳහා සහය නොදක්වයි.';return}
- let p=await Notification.requestPermission();
- if(p!=='granted'){$('notifyStatus').textContent='Notification අවසරය ලබා දී නැහැ. Browser/phone settings වලින් අවසර දෙන්න.';return}
- try{
-  if('serviceWorker'in navigator){let reg=await navigator.serviceWorker.ready;await reg.showNotification('Study Bell සූදානම් 🔔',{body:'Notifications සක්‍රියයි. නියමිත වෙලාවට මතක් කිරීම් සඳහා app එක ක්‍රියාත්මකව තිබීම අවශ්‍ය විය හැක.',icon:'icon-192.png',badge:'icon-192.png',tag:'studybell-test'});}
-  else {new Notification('Study Bell සූදානම් 🔔',{body:'Notifications සක්‍රියයි.'});}
-  $('notifyStatus').textContent='Notifications අවසරය ලැබුණා. Screen OFF වෙලාවේත් OS එක notification පෙන්විය හැක. නමුත් server Push සම්බන්ධ නොකර app එක වසා තිබියදී timetable alarms සහතික කළ නොහැක.';
- }catch(e){$('notifyStatus').textContent='Notification පෙන්වීමට නොහැකි වුණා. Home Screen app එකෙන් නැවත උත්සාහ කරන්න.'}
+$$('notifyBtn').onclick = async () => {
+  const status = $('notifyStatus');
+
+  try {
+    if (!('serviceWorker' in navigator) ||
+        !('PushManager' in window)) {
+      status.textContent = 'මෙම browser එක Push Notifications සඳහා සහය නොදක්වයි.';
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+
+    if (permission !== 'granted') {
+      status.textContent = 'Notification අවසරය ලබා දී නැහැ.';
+      return;
+    }
+
+    status.textContent = 'Push සම්බන්ධතාවය සකස් කරමින්...';
+
+    const reg = await navigator.serviceWorker.ready;
+
+    const keyResponse = await fetch(
+      'https://study-bell-push.heshanmaddegoda01.workers.dev/vapid-public-key'
+    );
+
+    if (!keyResponse.ok) throw new Error('Public key ලබාගත නොහැක.');
+
+    const { publicKey } = await keyResponse.json();
+
+    const padding = '='.repeat((4 - publicKey.length % 4) % 4);
+    const base64 = (publicKey + padding)
+      .replace(/-/g, '+')
+      .replace(/_/g, '/');
+
+    const rawKey = Uint8Array.from(
+      atob(base64),
+      c => c.charCodeAt(0)
+    );
+
+    let subscription = await reg.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: rawKey
+      });
+    }
+
+    const response = await fetch(
+      'https://study-bell-push.heshanmaddegoda01.workers.dev/subscribe',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(subscription)
+      }
+    );
+
+    if (!response.ok) throw new Error('Subscription save කිරීම අසාර්ථකයි.');
+
+    status.textContent = '✅ Push Notifications සාර්ථකව සම්බන්ධ කළා!';
+
+  } catch (error) {
+    status.textContent = 'Push සම්බන්ධ කිරීම අසාර්ථකයි: ' + error.message;
+  }
 };
 $('testBtn').onclick=()=>{ring($('taskSound').value);$('notifyStatus').textContent='තෝරාගත් ශබ්දය පරීක්ෂා කළා.'};
 
