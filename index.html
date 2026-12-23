@@ -196,6 +196,19 @@ function saveDB(){
     }
   }, 1000);
 }
+ window.studyBellLocal = {
+  getDB: () => db,
+
+  setDB: data => {
+    db = data;
+    localStorage.setItem(key, JSON.stringify(db));
+    render();
+  },
+
+  enableCloudSync: () => {
+    cloudSyncEnabled = true;
+  }
+};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function mins(t){let [h,m]=t.split(':').map(Number);return h*60+m}
 function doneToday(t){return t.doneOn===new Date().toDateString()}
