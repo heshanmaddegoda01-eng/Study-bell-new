@@ -527,8 +527,11 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
   } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 
   import {
-    getFirestore
-  } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyDNI6vL6aAK3bDY_pz0RHSjIQTetE2b0Mk",
@@ -633,6 +636,23 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
   };
 
   console.log("Study Bell Firebase connected");
+ window.studyBellFirebase.loadUserData = async () => {
+  const user = auth.currentUser;
+  if (!user) return null;
+
+  const ref = doc(firestore, "users", user.uid, "appData", "main");
+  const snap = await getDoc(ref);
+
+  return snap.exists() ? snap.data() : null;
+};
+
+window.studyBellFirebase.saveUserData = async data => {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Login required");
+
+  const ref = doc(firestore, "users", user.uid, "appData", "main");
+  await setDoc(ref, data);
+};
 </script>
 
 
