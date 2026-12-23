@@ -292,7 +292,7 @@ async function syncPushSchedule() {
   });
 
   const result = await response.json();
-
+console.log("SYNC RESPONSE:", response.status, result);
   if (!response.ok) {
     throw new Error(result.error || 'Timetable Sync අසාර්ථකයි.');
   }
