@@ -407,7 +407,7 @@ const dayWords=[
 function guessDay(s){let x=s.toLowerCase();for(const a of dayWords)if(a.w.some(w=>x.includes(w)))return a.d;return new Date().getDay()}
 function extractRows(text){
  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), out=[];
- const timeRe=/\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm)?\b/ig;
+const timeRe=/\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(am|pm)?\b/ig;
  let currentDay=new Date().getDay();
  for(const line of lines){
    const lower=line.toLowerCase();
