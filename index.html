@@ -656,6 +656,18 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
         user.email || user.displayName || "Logged in";
 
       showMessage("ඔබ Login වී සිටිනවා.");
+     try {
+  const cloudData = await window.studyBellFirebase.loadUserData();
+
+  if (cloudData) {
+    showMessage("Cloud එකේ ඔබේ Timetable දත්ත තිබෙනවා.");
+  } else {
+    showMessage("අලුත් Account එකක්. Timetable දත්ත තවම Cloud එකේ නැහැ.");
+  }
+} catch (error) {
+  console.error("Cloud check failed:", error);
+  showMessage("Cloud දත්ත පරීක්ෂා කිරීමේදී දෝෂයක් ඇතිවුණා.");
+}
     } else {
       loginArea.classList.remove("hidden");
       accountArea.classList.add("hidden");
