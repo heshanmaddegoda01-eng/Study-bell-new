@@ -656,28 +656,49 @@ if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWork
         user.email || user.displayName || "Logged in";
 
       showMessage("ඔබ Login වී සිටිනවා.");
-     try {
+   try {
   const cloudData = await window.studyBellFirebase.loadUserData();
 
-  if (cloudData) {
-    showMessage("Cloud එකේ ඔබේ Timetable දත්ත තිබෙනවා.");
+  if (cloudData && cloudData.db) {
+
+    const loadCloud = confirm(
+      "ඔබේ Account එකේ Cloud Timetable එක තිබෙනවා.\n\n" +
+      "එය මෙම Device එකට Load කරන්නද?\n\n" +
+      "OK = Cloud දත්ත Load කරන්න\n" +
+      "Cancel = දැනට ඇති Local දත්ත තබාගන්න"
+    );
+
+    if (loadCloud) {
+      window.studyBellLocal.setDB(cloudData.db);
+      window.studyBellLocal.enableCloudSync();
+
+      showMessage("Cloud Timetable එක සාර්ථකව Load කළා!");
+    } else {
+      showMessage("Local Timetable එක වෙනස් නොකර තබා ඇත.");
+    }
+
   } else {
     const localData = window.studyBellLocal.getDB();
 
-if (localData && confirm("දැනට තිබෙන Timetable එක ඔබේ Account එකට Upload කරන්නද?")) {
-  await window.studyBellFirebase.saveUserData({
-    db: localData,
-    updatedAt: Date.now()
-  });
+    if (localData && confirm(
+      "Cloud එකේ Timetable එකක් නැහැ.\nදැනට තිබෙන Timetable එක Upload කරන්නද?"
+    )) {
+      await window.studyBellFirebase.saveUserData({
+        db: localData,
+        updatedAt: Date.now()
+      });
 
-  window.studyBellLocal.enableCloudSync();
-
-  showMessage("Timetable එක Cloud එකට සාර්ථකව Upload කළා!");
-} else {
-  showMessage("Local Timetable එක ආරක්ෂිතව තබා ඇත.");
-}
+      window.studyBellLocal.enableCloudSync();
+      showMessage("Timetable එක Cloud එකට Upload කළා!");
+    } else {
+      showMessage("Local Timetable එක ආරක්ෂිතව තබා ඇත.");
+    }
   }
+
 } catch (error) {
+  console.error("Cloud sync error:", error);
+  showMessage("Cloud සම්බන්ධතාවයේ දෝෂයක් ඇතිවුණා.");
+}(error) {
   console.error("Cloud check failed:", error);
   showMessage("Cloud දත්ත පරීක්ෂා කිරීමේදී දෝෂයක් ඇතිවුණා.");
 }
